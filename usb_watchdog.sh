@@ -515,7 +515,7 @@ parse_sd_snapshot() {
 parse_display_snapshot() {
     /usr/bin/awk '
         function flush() {
-            if (name != "" && !internal) {
+            if (name != "" && !internal && !virtual) {
                 observed_serial = (serial != "" ? " serial=" serial : "")
                 print "DISPLAY:" name observed_serial
             }
@@ -524,10 +524,11 @@ parse_display_snapshot() {
             flush()
             name = $0
             gsub(/^[ \t]+|:[ \t]*$/, "", name)
-            internal = 0; serial = ""
+            internal = 0; virtual = 0; serial = ""
         }
         /Connection Type:[ \t]*Internal/ { internal = 1 }
         /Display Type:.*Built-[Ii]n/     { internal = 1 }
+        /Virtual Device:[ \t]*Yes/       { virtual = 1 }
         /Display Serial Number:/ {
             serial = $0; sub(/.*Display Serial Number:[ \t]*/, "", serial)
         }

@@ -291,6 +291,29 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "DISPLAY:Studio Display serial=ABC123")
 
+    def test_virtual_display_is_ignored_without_hiding_external_displays(self):
+        fixture = (
+            "        Color LCD:\n"
+            "          Display Type: Built-in Liquid Retina XDR Display\n"
+            "        Virtual Display:\n"
+            "          Resolution: 1920 x 1080 (1080p FHD - Full High Definition)\n"
+            "          Online: Yes\n"
+            "          Virtual Device: Yes\n"
+            "          Display Serial Number: VIRT123\n"
+            "        Studio Display:\n"
+            "          Online: Yes\n"
+            "          Virtual Device: No\n"
+            "          Display Serial Number: ABC123\n"
+            "        Sidecar Display:\n"
+            "          Connection Type: AirPlay\n"
+            "          Virtual Device: Yes\n"
+        )
+        result = run_sourced(
+            "printf %s " + shlex.quote(fixture) + " | parse_display_snapshot"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "DISPLAY:Studio Display serial=ABC123")
+
     def test_thunderbolt_uid_vendor_and_device_are_included(self):
         fixture = r'''
 +-o Thunderbolt Dock@0  <class IOThunderboltPort, id 1>

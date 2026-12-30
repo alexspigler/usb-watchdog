@@ -93,6 +93,7 @@ unavailable. PID presence alone is not treated as healthy.
   background worker. At most one slow sample runs at a time. The engine consumes
   completed results between fast checks; slow probes and their retries do not
   block USB monitoring. The cadence depends on probe time and event activity.
+  Software virtual displays reported with `Virtual Device: Yes` are ignored.
 - Every inventory command has a 3-second timeout and bounded retries.
 - In real mode, a persistent inventory-probe failure fails closed by initiating
   shutdown. In dry-run mode, it reports a fault and retains the last known-good

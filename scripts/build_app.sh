@@ -45,7 +45,8 @@ BUNDLED_EVENT_MONITOR="$APP/Contents/Resources/usb_watchdog_event_monitor"
 /usr/bin/plutil -lint "$APP/Contents/Info.plist"
 /usr/bin/cmp "$PROJECT_DIR/usb_watchdog.sh" "$BUNDLED_ENGINE"
 /usr/bin/cmp "$EVENT_MONITOR" "$BUNDLED_EVENT_MONITOR"
-/usr/bin/file "$BUNDLED_EVENT_MONITOR" | /usr/bin/grep -q 'Mach-O.*executable'
+EVENT_MONITOR_FILE_TYPE="$(/usr/bin/file "$BUNDLED_EVENT_MONITOR")"
+/usr/bin/grep -q 'Mach-O.*executable' <<< "$EVENT_MONITOR_FILE_TYPE"
 
 echo "Built and verified: $APP"
 echo "Signature: ad-hoc local only (not Developer ID signed or notarized)."

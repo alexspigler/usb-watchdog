@@ -283,36 +283,42 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertEqual(first.stdout, second.stdout)
 
-    def test_external_display_serial_is_included(self):
-        fixture = """        Studio Display:\n          Display Serial Number: ABC123\n"""
-        result = run_sourced(
-            "printf %s " + shlex.quote(fixture) + " | parse_display_snapshot"
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "DISPLAY:Studio Display serial=ABC123")
-
-    def test_virtual_display_is_ignored_without_hiding_external_displays(self):
+    def test_attached_display_pipe_includes_product_attributes(self):
         fixture = (
-            "        Color LCD:\n"
-            "          Display Type: Built-in Liquid Retina XDR Display\n"
-            "        Virtual Display:\n"
-            "          Resolution: 1920 x 1080 (1080p FHD - Full High Definition)\n"
-            "          Online: Yes\n"
-            "          Virtual Device: Yes\n"
-            "          Display Serial Number: VIRT123\n"
-            "        Studio Display:\n"
-            "          Online: Yes\n"
-            "          Virtual Device: No\n"
-            "          Display Serial Number: ABC123\n"
-            "        Sidecar Display:\n"
-            "          Connection Type: AirPlay\n"
-            "          Virtual Device: Yes\n"
+            "+-o IOMobileFramebufferShim  <class IOMobileFramebufferShim, id 0x100000aae, registered, matched, active>\n"
+            '  |   "DisplayAttributes" = {"TiledDisplayInfo"={},"ProductAttributes"={"ManufacturerID"="00-10-fa","ProductID"=56303534814273,"LegacyManufacturerID"=1552},"DisplayAllocation"={"ExtraPipes"=0}}\n'
+            "+-o IOMobileFramebufferShim  <class IOMobileFramebufferShim, id 0x100000aac, registered, matched, active>\n"
+            '  |   "ExternalAppleLook" = No\n'
         )
         result = run_sourced(
             "printf %s " + shlex.quote(fixture) + " | parse_display_snapshot"
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "DISPLAY:Studio Display serial=ABC123")
+        self.assertEqual(
+            result.stdout.strip(),
+            'DISPLAY:pipe=0x100000aae "ProductAttributes"={"ManufacturerID"="00-10-fa","ProductID"=56303534814273,"LegacyManufacturerID"=1552}',
+        )
+
+    def test_empty_display_pipes_are_ignored_and_attached_external_pipe_is_detected(self):
+        fixture = (
+            "+-o IOMobileFramebufferShim  <class IOMobileFramebufferShim, id 0x100000aae, registered, matched, active>\n"
+            '  |   "DisplayAttributes" = {"ProductAttributes"={"ManufacturerID"="00-10-fa","ProductID"=1}}\n'
+            "+-o IOMobileFramebufferShim  <class IOMobileFramebufferShim, id 0x100000aac, registered, matched, active>\n"
+            '  |   "ExternalAppleLook" = No\n'
+            "+-o IOMobileFramebufferShim  <class IOMobileFramebufferShim, id 0x100000aad, registered, matched, active>\n"
+            '  |   "DisplayAttributes" = {"ProductAttributes"={"ManufacturerID"="DEL","ProductID"=9999}}\n'
+        )
+        result = run_sourced(
+            "printf %s " + shlex.quote(fixture) + " | parse_display_snapshot"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip().splitlines(),
+            [
+                'DISPLAY:pipe=0x100000aae "ProductAttributes"={"ManufacturerID"="00-10-fa","ProductID"=1}',
+                'DISPLAY:pipe=0x100000aad "ProductAttributes"={"ManufacturerID"="DEL","ProductID"=9999}',
+            ],
+        )
 
     def test_thunderbolt_uid_vendor_and_device_are_included(self):
         fixture = r'''

@@ -515,22 +515,29 @@ parse_sd_snapshot() {
 parse_display_snapshot() {
     /usr/bin/awk '
         function flush() {
-            if (name != "" && !internal && !virtual) {
-                observed_serial = (serial != "" ? " serial=" serial : "")
-                print "DISPLAY:" name observed_serial
+            if (pipe_id != "" && has_display) {
+                if (attrs != "") {
+                    print "DISPLAY:pipe=" pipe_id " " attrs
+                } else {
+                    print "DISPLAY:pipe=" pipe_id " attached"
+                }
             }
         }
-        /^        [A-Za-z].*:$/ {
+        /^\+-o .*<class IOMobileFramebuffer/ {
             flush()
-            name = $0
-            gsub(/^[ \t]+|:[ \t]*$/, "", name)
-            internal = 0; virtual = 0; serial = ""
+            pipe_id = ""
+            has_display = 0
+            attrs = ""
+            if (match($0, /id 0x[0-9a-fA-F]+/)) {
+                pipe_id = substr($0, RSTART + 3, RLENGTH - 3)
+            }
+            next
         }
-        /Connection Type:[ \t]*Internal/ { internal = 1 }
-        /Display Type:.*Built-[Ii]n/     { internal = 1 }
-        /Virtual Device:[ \t]*Yes/       { virtual = 1 }
-        /Display Serial Number:/ {
-            serial = $0; sub(/.*Display Serial Number:[ \t]*/, "", serial)
+        pipe_id != "" && /"DisplayAttributes" = / {
+            has_display = 1
+            if (match($0, /"ProductAttributes"=\{[^}]*\}/)) {
+                attrs = substr($0, RSTART, RLENGTH)
+            }
         }
         END { flush() }
     '
@@ -566,7 +573,7 @@ get_sd_snapshot() {
 get_display_snapshot() {
     local raw
     if ! raw=$(run_with_timeout "$PROBE_TIMEOUT_SECONDS" \
-        /usr/sbin/system_profiler SPDisplaysDataType 2>/dev/null); then
+        /usr/sbin/ioreg -r -l -w0 -c IOMobileFramebuffer 2>/dev/null); then
         return 1
     fi
     printf '%s\n' "$raw" | parse_display_snapshot
